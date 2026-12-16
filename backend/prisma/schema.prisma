@@ -1,0 +1,126 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  password  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ownedWorkspaces      Workspace[]       @relation("WorkspaceOwner")
+  workspaceMemberships WorkspaceMember[]
+  assignedTasks Task[] @relation("TaskAssignee")
+  taskComment TaskComment[]
+  activityLogs ActivityLog[]
+}
+
+model Workspace {
+  id          Int               @id @default(autoincrement())
+  name        String
+  description String?
+  ownerId     Int
+  owner       User              @relation("WorkspaceOwner", fields: [ownerId], references: [id])
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  members     WorkspaceMember[]
+  projects    Project[]
+  activityLogs ActivityLog[]
+}
+
+model WorkspaceMember {
+  id          Int       @id @default(autoincrement())
+  userId      Int
+  workspaceId Int
+  role WorkspaceRole @default(MEMBER)
+  user        User      @relation(fields: [userId], references: [id])
+  workspace   Workspace @relation(fields: [workspaceId], references: [id])
+  joinedAt    DateTime  @default(now())
+
+  @@unique([userId, workspaceId])
+}
+
+//One user can own multiple workspaces.
+//One workspace can have multiple membership records.
+//Multiple users can belong to multiple workspaces through WorkspaceMember.
+
+model Project {
+  id          Int       @id @default(autoincrement())
+  name        String
+  description String?
+  workspaceId Int
+  workspace   Workspace @relation(fields: [workspaceId], references: [id])
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  tasks Task[]
+}
+
+//A task is an individual piece of work inside a project.
+model Task{
+    id Int @id @default(autoincrement())
+    title String
+    description String?
+    status TaskStatus @default(TODO)
+    priority TaskPriority @default(MEDIUM)
+    dueDate DateTime?
+    projectId Int
+    project Project @relation(fields: [projectId], references: [id])
+    assignedToId Int?
+    assignedTo User? @relation("TaskAssignee", fields: [assignedToId], references: [id])
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+    taskComment TaskComment[]
+    activityLogs ActivityLog[]
+}
+
+model TaskComment{
+    id Int @id @default(autoincrement())
+    content String
+    taskId Int
+    task Task @relation(fields: [taskId], references: [id])
+    userId Int
+    user User @relation(fields: [userId],references: [id])
+    createdAt DateTime @default(now())
+}
+
+// This model will record actions performed within the application, such as:
+// - A user creates a task.
+// - A task is assigned to another user.
+// - A task's status changes from TODO to IN_PROGRESS.
+// - A user adds a comment.
+// - A project is created or updated.
+model ActivityLog{
+    id Int @id @default(autoincrement())
+    action String
+    details String?
+    userId Int //Identifies who performed the action.
+    user User @relation(fields: [userId], references: [id])
+    workspaceId Int //Identifies which workspace the action belongs to.
+    workspace Workspace @relation(fields: [workspaceId], references: [id])
+    taskId Int? //Identifies the related task, if applicable.
+    task Task? @relation(fields: [taskId], references: [id])
+    createdAt DateTime @default(now())
+}
+
+enum WorkspaceRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  DONE
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+}
